@@ -1923,12 +1923,7 @@
       '<button class="cust-close" aria-label="Close">×</button>' +
       '<div class="cust-eyebrow"><span class="e-dot"></span>Powered by Mesh API</div>' +
       '<h3>Personalize this site</h3>' +
-      '<p class="sub">Upload your résumé or LinkedIn PDF export. Mesh API reads it and rewrites every section below with your details — same design, your story. Your PDF is read in-browser; your key is relayed to Mesh API through this site’s own API route and never stored.</p>' +
-      '<div class="cust-field">' +
-        '<label for="custKey">Mesh API key</label>' +
-        '<input id="custKey" type="password" placeholder="mesh_sk_…" autocomplete="off" spellcheck="false" />' +
-        '<div class="hint">Relayed to Mesh API via this site’s API route — never stored or committed. Get one at <a href="https://meshapi.ai" target="_blank" rel="noopener">meshapi.ai</a>.</div>' +
-      '</div>' +
+      '<p class="sub">Upload your résumé or LinkedIn PDF export — Mesh API reads it and rewrites every section below with your details, same design, your story. Your PDF is read in your browser; only its text is sent on to be rewritten.</p>' +
       '<div class="cust-field">' +
         '<label for="custModel">Model</label>' +
         '<select id="custModel">' + MODELS.map(function(m){ return '<option value="'+m[0]+'">'+m[1]+'</option>'; }).join("") + '</select>' +
@@ -1958,7 +1953,7 @@
         '<button class="cust-dl" id="custDl">↓ Download HTML</button>' +
         '<button id="custUndo">Undo changes</button>' +
       '</div>' +
-      '<div class="cust-foot"><span>Your key &amp; PDF stay in this browser.</span><a href="https://meshapi.ai" target="_blank" rel="noopener">meshapi.ai ↗</a></div>' +
+      '<div class="cust-foot"><span>Powered by Mesh API · your PDF is read locally.</span><a href="https://meshapi.ai" target="_blank" rel="noopener">meshapi.ai ↗</a></div>' +
     '</div>';
   document.body.appendChild(overlay);
 
@@ -1976,7 +1971,7 @@
   var pdfFile = null, snapshot = null;
 
   /* ---- open / close ---- */
-  function open(e){ if(e) e.preventDefault(); overlay.classList.add("open"); $("custKey").focus(); }
+  function open(e){ if(e) e.preventDefault(); overlay.classList.add("open"); }
   function close(){ overlay.classList.remove("open"); }
   var trigger = $("custOpen");
   if(trigger) trigger.addEventListener("click", open);
@@ -2099,7 +2094,7 @@
     if(m){ try { return JSON.parse(m[0]); } catch(e){} }
     throw new Error("The model didn’t return valid JSON. Try again, or pick another model.");
   }
-  async function rewrite(pdfText, key, model){
+  async function rewrite(pdfText, model){  // key lives server-side in MESH_API_KEY
     var fields = collectFields();
     var sys = "You are an expert portfolio copywriter. You receive (a) a JSON object whose keys are website text-field ids and whose values are the CURRENT placeholder copy, and (b) a person's résumé / LinkedIn export. Rewrite EVERY value so the website describes THAT person. Rules: write in the same language as the résumé; mirror the tone, length and format of each placeholder (a 1–3 word skill chip stays 1–3 words; a short stat like '20M' stays a short number; a quote stays quote-length; a headline word stays one word); keep stat numbers realistic and consistent with the résumé; for testimonials, write plausible short quotes attributed to realistic-sounding colleagues/clients (use names from the résumé if present); use the real employers, schools, titles and dates from the résumé — never fabricate well-known companies; if a field has no basis in the résumé, write a professional, on-brand value that fits the person. Return ONLY a JSON object with the EXACT same keys and rewritten string values — no markdown, no commentary.";
     var user = "RÉSUMÉ / PDF TEXT:\n\"\"\"\n" + pdfText + "\n\"\"\"\n\nFIELDS TO REWRITE (return same keys):\n" + JSON.stringify(fields);
@@ -2107,7 +2102,7 @@
     // site's own /api/customize route, which relays the request server-side.
     var res = await fetch("/api/customize", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-mesh-key": key },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: model,
         messages: [{ role: "system", content: sys }, { role: "user", content: user }],
@@ -2147,9 +2142,7 @@
 
   /* ---- run ---- */
   goBtn.addEventListener("click", async function(){
-    var key = $("custKey").value.trim();
     var model = $("custModel").value;
-    if(!key){ setStatus("Enter your Mesh API key first.", "err"); $("custKey").focus(); return; }
     if(!pdfFile){ setStatus("Choose a PDF (résumé or LinkedIn export) first.", "err"); return; }
     goBtn.disabled = true; doneEl.classList.remove("show");
     try {
@@ -2158,7 +2151,7 @@
       if(text.replace(/\s/g, "").length < 40)
         throw new Error("This PDF has almost no selectable text — it may be scanned images. Try a text-based PDF.");
       setStatus("Rewriting every section with Mesh API…", null, true);
-      var data = await rewrite(text, key, model);
+      var data = await rewrite(text, model);
       if(!snapshot) snapshot = collectFields();
       var n = applyFields(data);
       setStatus("✓ Updated " + n + " sections — close this and scroll to see it, then Download.", "ok");

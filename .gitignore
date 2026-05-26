@@ -6,6 +6,11 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Secrets — never commit the Mesh API key
+.env
+.env.*
+!.env.example
+
 # Vercel
 .vercel
 

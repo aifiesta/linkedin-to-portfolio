@@ -7,11 +7,20 @@
 
 import http from "node:http";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { extname, join, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 5500;
+
+// Load .env (KEY=VALUE lines) if present — no dependency needed.
+try {
+  for (const line of readFileSync(join(ROOT, ".env"), "utf8").split("\n")) {
+    const m = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+} catch { /* no .env file — that's fine */ }
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -25,10 +34,10 @@ const TYPES = {
 const server = http.createServer(async (req, res) => {
   // --- API proxy (mirrors api/customize.js) ---
   if (req.method === "POST" && req.url.split("?")[0] === "/api/customize") {
-    const key = req.headers["x-mesh-key"];
+    const key = process.env.MESH_API_KEY;
     if (!key) {
-      res.writeHead(401, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: { message: "Missing x-mesh-key header" } }));
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "MESH_API_KEY not set. Add it to .env (see .env.example)." } }));
       return;
     }
     let body = "";

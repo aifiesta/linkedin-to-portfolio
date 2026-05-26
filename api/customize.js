@@ -1,13 +1,11 @@
-// Vercel serverless function — same-origin proxy to Mesh API.
+// Vercel serverless function — server-side proxy to Mesh API.
 //
-// Why this exists: browsers block direct calls to api.meshapi.ai (CORS),
-// so the page posts here instead. This function runs server-side (no CORS)
-// and forwards the request to Mesh API using the key the visitor supplied.
-// The key is read from a request header and used only to make this one
-// call — it is never logged, stored, or persisted anywhere.
+// The page posts the chat-completions payload here; this function attaches
+// the Mesh API key (stored as the MESH_API_KEY environment variable) and
+// forwards the request. The key is never sent to or exposed in the browser.
 //
-// Runs automatically on Vercel. For local dev use ../dev-server.mjs, which
-// implements the same /api/customize route.
+// Set the key in Vercel → Project → Settings → Environment Variables
+// (MESH_API_KEY), or locally in a .env file (see dev-server.mjs).
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
@@ -15,9 +13,11 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const key = req.headers["x-mesh-key"];
+  const key = process.env.MESH_API_KEY;
   if (!key) {
-    res.status(401).json({ error: { message: "Missing x-mesh-key header" } });
+    res.status(500).json({
+      error: { message: "Server is not configured: MESH_API_KEY is missing." },
+    });
     return;
   }
 
